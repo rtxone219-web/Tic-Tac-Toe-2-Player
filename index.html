@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tic Tac Toe 2 Player - Rein</title>
+    <style>
+        /* ANIMASI BACKGROUND GRADASI */
+        body {
+            background: linear-gradient(-45deg, #0f0f13, #1a1a2e, #16213e, #0f0f13);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* JUDUL BARU */
+        h1 { 
+            margin-bottom: 2px; 
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            text-shadow: 0 0 20px rgba(0, 242, 255, 0.5);
+            font-size: 1.8rem;
+            text-align: center;
+        }
+
+        .mode-info {
+            color: #ffcc00;
+            font-weight: bold;
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .credit {
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.4);
+            margin-bottom: 20px;
+            font-style: italic;
+        }
+
+        #status { 
+            margin-bottom: 20px; 
+            font-size: 1.2rem; 
+            font-weight: bold;
+            height: 30px;
+        }
+
+        .x-text { color: #ff4d4d; text-shadow: 0 0 10px #ff4d4d; }
+        .o-text { color: #00f2ff; text-shadow: 0 0 10px #00f2ff; }
+
+        /* PAPAN GAME */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 90px);
+            grid-template-rows: repeat(3, 90px);
+            gap: 12px;
+            background-color: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 20px;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .cell {
+            width: 90px;
+            height: 90px;
+            background-color: rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            font-weight: 900;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: 0.2s;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .cell:active { transform: scale(0.9); }
+        .cell.x { color: #ff4d4d; text-shadow: 0 0 20px #ff4d4d; }
+        .cell.o { color: #00f2ff; text-shadow: 0 0 20px #00f2ff; }
+
+        button {
+            margin-top: 30px;
+            padding: 12px 35px;
+            font-size: 0.9rem;
+            background: transparent;
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+            text-transform: uppercase;
+        }
+
+        button:active { background: white; color: black; }
+    </style>
+</head>
+<body>
+
+    <h1>TIC TAC TOE</h1>
+    <div class="mode-info">Offline - 2 Player Only</div>
+    <div class="credit">By Rein</div>
+    
+    <div id="status">Giliran: <span class="x-text">X (Merah)</span></div>
+    
+    <div class="board" id="board">
+        <div class="cell" data-index="0"></div>
+        <div class="cell" data-index="1"></div>
+        <div class="cell" data-index="2"></div>
+        <div class="cell" data-index="3"></div>
+        <div class="cell" data-index="4"></div>
+        <div class="cell" data-index="5"></div>
+        <div class="cell" data-index="6"></div>
+        <div class="cell" data-index="7"></div>
+        <div class="cell" data-index="8"></div>
+    </div>
+
+    <button onclick="resetGame()">Ulang Game</button>
+
+    <script>
+        const cells = document.querySelectorAll('.cell');
+        const statusDisplay = document.getElementById('status');
+        let gameActive = true;
+        let currentPlayer = "X"; 
+        let gameState = ["", "", "", "", "", "", "", "", ""];
+
+        // AUDIO SYSTEM
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(freq, type, duration) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        const sounds = {
+            x: () => playSound(440, 'triangle', 0.1),
+            o: () => playSound(880, 'sine', 0.1),
+            reset: () => {
+                playSound(523, 'square', 0.1);
+                setTimeout(() => playSound(659, 'square', 0.1), 100);
+            },
+            win: () => {
+                [523, 659, 783, 1046].forEach((f, i) => {
+                    setTimeout(() => playSound(f, 'sine', 0.3), i * 150);
+                });
+            }
+        };
+
+        const winPatterns = [
+            [0,1,2], [3,4,5], [6,7,8], [0,3,6], 
+            [1,4,7], [2,5,8], [0,4,8], [2,4,6]
+        ];
+
+        function handleCellClick(e) {
+            const i = parseInt(e.target.getAttribute('data-index'));
+            if (gameState[i] !== "" || !gameActive) return;
+
+            if (currentPlayer === "X") sounds.x(); else sounds.o();
+
+            gameState[i] = currentPlayer;
+            e.target.innerText = currentPlayer;
+            e.target.classList.add(currentPlayer.toLowerCase());
+
+            checkResult();
+        }
+
+        function checkResult() {
+            let win = false;
+            for (let p of winPatterns) {
+                if (gameState[p[0]] && gameState[p[0]] === gameState[p[1]] && gameState[p[0]] === gameState[p[2]]) {
+                    win = true; break;
+                }
+            }
+
+            if (win) {
+                sounds.win();
+                statusDisplay.innerHTML = currentPlayer === "X" 
+                    ? "<span class='x-text'>MERAH MENANG!</span>" 
+                    : "<span class='o-text'>CYAN MENANG!</span>";
+                gameActive = false;
+                return;
+            }
+
+            if (!gameState.includes("")) {
+                statusDisplay.innerHTML = "HASIL SERI!";
+                gameActive = false;
+                return;
+            }
+
+            currentPlayer = currentPlayer === "X" ? "O" : "X";
+            statusDisplay.innerHTML = currentPlayer === "X" 
+                ? "Giliran: <span class='x-text'>X (Merah)</span>" 
+                : "Giliran: <span class='o-text'>O (Cyan)</span>";
+        }
+
+        function resetGame() {
+            sounds.reset();
+            gameActive = true;
+            currentPlayer = "X";
+            gameState = ["", "", "", "", "", "", "", "", ""];
+            statusDisplay.innerHTML = "Giliran: <span class='x-text'>X (Merah)</span>";
+            cells.forEach(c => { c.innerText = ""; c.classList.remove('x', 'o'); });
+        }
+
+        cells.forEach(c => c.addEventListener('click', handleCellClick));
+    </script>
+</body>
+</html>
